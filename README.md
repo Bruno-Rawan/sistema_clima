@@ -24,7 +24,7 @@ O usuário digita o nome de uma cidade e o programa retorna:
 
 ```bash
 git clone https://github.com/seu-usuario/sistema-clima.git
-cd sistema-clima
+cd sistema_clima
 ```
 
 ### 2. Instale as dependências
