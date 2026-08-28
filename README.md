@@ -23,19 +23,24 @@ O usuário digita o nome de uma cidade e o programa retorna:
 ### 1. Clone o repositório
 
 ```bash
-git clone https://github.com/seu-usuario/sistema-clima.git
+git clone https://github.com/Bruno-Rawan/sistema_clima.git
 cd sistema_clima
 ```
 
 ### 2. Instale as dependências
 
 ```bash
-pip install requests python-dotenv
+python -m venv .venv
+
+# Windows
+.venv\Scripts\activate
+
+pip install -r requirements.txt
 ```
 
 ### 3. Configure a chave da API
 
-Crie um arquivo `.env` na raiz do projeto:
+Copie `.env.example` para `.env` e substitua o valor pela sua chave:
 
 ```
 API_KEY_CLIMA=sua_chave_aqui
@@ -46,7 +51,7 @@ API_KEY_CLIMA=sua_chave_aqui
 ### 4. Execute
 
 ```bash
-python main.py
+python sistema_clima.py
 ```
 
 ## 📸 Exemplo de uso
@@ -71,11 +76,20 @@ Buscando dados para Lisboa...
 ## 📁 Estrutura do projeto
 
 ```
-sistema-clima/
-├── main.py        # Código principal
-├── .env           # Variáveis de ambiente (não versionado)
-├── .gitignore     # Ignora o .env
+sistema_clima/
+├── sistema_clima.py       # Código principal
+├── test_sistema_clima.py  # Testes automatizados
+├── requirements.txt       # Dependências da aplicação
+├── .env.example           # Modelo de configuração
+├── .gitignore             # Arquivos não versionados
 └── README.md
 ```
 
 > ⚠️ Nunca suba o arquivo `.env` para o GitHub. Adicione-o ao `.gitignore`.
+
+## ✅ Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```

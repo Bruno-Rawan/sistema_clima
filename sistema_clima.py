@@ -1,63 +1,104 @@
-import requests
-from typing import Dict, Optional
+"""Cliente de linha de comando para consultar o clima atual."""
+
+from __future__ import annotations
+
 import os
+import sys
+from typing import Any
+
+import requests
 from dotenv import load_dotenv
 
-def buscar_clima(cidade: str, api_key: str) -> Optional[Dict]:
-    """
-    faz a requisação para a Api de clima e retorna os dados brutos.
+API_URL = "https://api.openweathermap.org/data/2.5/weather"
+TIMEOUT_SEGUNDOS = 10
 
-    """
-    # Url ficticia por enquanto
-    url = f"http://api.openweathermap.org/data/2.5/weather?q={cidade}&appid={api_key}&units=metric&lang=pt_br"
+
+class ErroClima(RuntimeError):
+    """Erro esperado durante uma consulta ao serviço de clima."""
+
+
+def buscar_clima(cidade: str, api_key: str) -> dict[str, Any]:
+    """Consulta o OpenWeatherMap e retorna os dados da cidade."""
+    cidade = cidade.strip()
+    if not cidade:
+        raise ValueError("Informe o nome de uma cidade.")
+    if not api_key:
+        raise ValueError("A variável API_KEY_CLIMA não foi configurada.")
+
+    parametros = {"q": cidade, "appid": api_key, "units": "metric", "lang": "pt_br"}
+    try:
+        resposta = requests.get(API_URL, params=parametros, timeout=TIMEOUT_SEGUNDOS)
+    except requests.Timeout as erro:
+        raise ErroClima("A consulta demorou demais. Tente novamente.") from erro
+    except requests.RequestException as erro:
+        raise ErroClima("Não foi possível conectar ao serviço de clima.") from erro
+
+    if resposta.status_code == 401:
+        raise ErroClima("A chave da API é inválida ou ainda não foi ativada.")
+    if resposta.status_code == 404:
+        raise ErroClima(f"Cidade não encontrada: {cidade}.")
 
     try:
-        # Vai ate o site
-        resposta = requests.get(url)
+        resposta.raise_for_status()
+        dados = resposta.json()
+    except requests.RequestException as erro:
+        raise ErroClima(f"O serviço retornou o erro HTTP {resposta.status_code}.") from erro
+    except ValueError as erro:
+        raise ErroClima("O serviço retornou uma resposta inválida.") from erro
 
-        # verifica se o pacote chegou certinho (status 200)
-        if resposta.status_code == 200:
-            return resposta.json()  # Muda o texto do site pra dicionario
-        else:
-            print(f"Erro na requisação! Código: {resposta.status_code}")
-            return None
-
-    except Exception as erro:
-        print(f"Falha na conexão com a internet: {erro}")
-        return None
+    if not isinstance(dados, dict) or "main" not in dados or not dados.get("weather"):
+        raise ErroClima("Os dados recebidos estão incompletos.")
+    return dados
 
 
-# bloco principal de execução
-if __name__ == "__main__":
+def formatar_relatorio(dados: dict[str, Any]) -> str:
+    """Transforma a resposta da API em um relatório legível."""
+    principal = dados["main"]
+    descricao = dados["weather"][0]["description"]
+    cidade = dados.get("name", "Cidade consultada")
+    return "\n".join(
+        (
+            "\n--- RELATÓRIO DO CLIMA ---",
+            f"📍 Cidade: {cidade}",
+            f"☁️ Clima atual: {descricao.capitalize()}",
+            f"🌡️ Temperatura: {principal['temp']:.0f}°C "
+            f"(Sensação de {principal['feels_like']:.0f}°C)",
+            f"💧 Umidade: {principal['humidity']}%",
+            "-" * 26,
+        )
+    )
+
+
+def main() -> None:
+    """Executa a interface interativa do programa."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     load_dotenv()
-    # Agora pegamos a chave de forma segura!
-    MINHA_CHAVE = os.getenv("API_KEY_CLIMA")
-
+    api_key = os.getenv("API_KEY_CLIMA", "").strip()
     print("=" * 50)
     print("🌤️ BEM-VINDO AO SISTEMA DE CLIMA 🌤️")
     print("=" * 50)
-    
+
+    if not api_key:
+        print("Erro: configure API_KEY_CLIMA no arquivo .env antes de executar.")
+        return
+
     while True:
-        cidade_usuario = input("\nDigite o nome da cidade (ou 'sair' para fechar): ")
-        
-        if cidade_usuario.lower() == 'sair':
+        cidade = input("\nDigite o nome da cidade (ou 'sair' para fechar): ").strip()
+        if cidade.casefold() == "sair":
             print("Fechando o programa... Até logo!")
             break
-        
-        print(f"Buscando dados para {cidade_usuario}...")
-        dados_recebidos = buscar_clima(cidade_usuario, MINHA_CHAVE)
+        if not cidade:
+            print("Informe o nome de uma cidade.")
+            continue
 
-        if dados_recebidos:
-            # Organização dos dados
-            temperatura = dados_recebidos["main"]["temp"]
-            humidade = dados_recebidos["main"]["humidity"]
-            descricao = dados_recebidos["weather"][0]["description"]
-            sensacao = dados_recebidos["main"]["feels_like"]
+        print(f"Buscando dados para {cidade}...")
+        try:
+            print(formatar_relatorio(buscar_clima(cidade, api_key)))
+        except (ValueError, ErroClima) as erro:
+            print(f"Erro: {erro}")
 
-            # Entrega dos dos dados
-            print("\n--- RELATÓRIO DO CLIMA ---")
-            print(f"📍 Cidade: {cidade_usuario.title()}")
-            print(f"☁️ Clima atual: {descricao.capitalize()}")
-            print(f"🌡️ Temperatura: {temperatura:.0f}°C (Sensação de {sensacao:.0f}°C)")
-            print(f"💧 Umidade: {humidade}%")
-            print("-" * 26)
+
+if __name__ == "__main__":
+    main()
